@@ -1,98 +1,41 @@
-"""Read-only database access for the app.
-
-Every query the app runs goes through this module, so the safety limits
-(read-only transaction, timeout, row limit) live in one place.
-"""
-
 import os
-from dataclasses import dataclass
-from functools import lru_cache
-from typing import Any
 
 from dotenv import load_dotenv
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
 
 load_dotenv()
 
-STATEMENT_TIMEOUT_MS = 5_000
-ROW_LIMIT = 1_000
+# Cloud providers hand out postgres:// or postgresql:// URLs; pin the driver this app installs.
+# Parsing (not string-splicing) keeps special characters in the password intact.
+readonly_url = make_url(os.environ["TARGET_DB_URL"]).set(drivername="postgresql+psycopg2")
+
+# Second layer behind the SELECT-only role: every transaction starts as BEGIN READ ONLY, so
+# even an owner login can't write. Set as an execution option, not a libpq startup option,
+# because poolers like pgbouncer (Supabase, Neon) reject startup options.
+readonly_engine = create_engine(
+    readonly_url, pool_size=5, execution_options={"postgresql_readonly": True}
+)
+
+STATEMENT_TIMEOUT_MS = 5000
+MAX_ROWS = 1000
 
 
-@dataclass
-class QueryResult:
-    """Rows returned by a query, with their column names.
-
-    `truncated` is True when the query had more than ROW_LIMIT rows
-    and only the first ROW_LIMIT were kept.
-    """
-
-    columns: list[str]
-    rows: list[tuple[Any, ...]]
-    truncated: bool = False
+def get_session():
+    with Session(readonly_engine) as session:
+        yield session
 
 
-def get_database_url() -> str:
-    """Return the read-only connection string from the environment."""
-    url = os.getenv("DATABASE_URL")
-    if not url:
-        # Never include the URL itself in errors: it contains the password.
-        raise RuntimeError(
-            "DATABASE_URL is not set. Copy .env.example to .env and fill it in."
-        )
-    return url
+def run_query(sql: str) -> list[dict]:
+    with readonly_engine.connect() as conn:
+        conn.execute(text(f"SET statement_timeout = {STATEMENT_TIMEOUT_MS}"))
+        result = conn.execute(text(sql))
+        return [dict(row._mapping) for row in result.fetchmany(MAX_ROWS)]
 
 
-def create_readonly_engine(url: str | None = None) -> Engine:
-    """Create an engine with a small connection pool.
-
-    `url` lets tests point at a different database; the app leaves it empty.
-    """
-    return create_engine(
-        url or get_database_url(),
-        pool_size=5,          # connections kept open and reused
-        max_overflow=5,       # extra connections allowed during a burst
-        pool_pre_ping=True,   # check a connection still works before lending it
-        pool_recycle=1800,    # replace connections older than 30 minutes
-    )
-
-
-@lru_cache(maxsize=1)
-def get_engine() -> Engine:
-    """Return the app's shared engine, creating it on first use."""
-    return create_readonly_engine()
-
-
-def run_query(sql: str, engine: Engine | None = None) -> QueryResult:
-    """Run one query inside a read-only transaction with a timeout.
-
-    The transaction is always rolled back, so nothing is ever saved.
-    `engine` lets tests pass their own; the app leaves it empty.
-    """
-    engine = engine or get_engine()
-    with engine.connect() as conn:
-        tx = conn.begin()
-        try:
-            # Must be the first statement in the transaction.
-            conn.execute(text("SET TRANSACTION READ ONLY"))
-            # LOCAL: the timeout ends with this transaction, so it never
-            # leaks onto the next query that reuses this pooled connection.
-            conn.execute(text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}"))
-
-            # stream_results uses a server-side cursor: rows stay in Postgres
-            # until fetched, so a huge result never fills our memory.
-            result = conn.execute(
-                text(sql), execution_options={"stream_results": True}
-            )
-            if not result.returns_rows:
-                return QueryResult(columns=[], rows=[])
-
-            columns = list(result.keys())
-            # One extra row tells us whether the result was cut off.
-            fetched = result.fetchmany(ROW_LIMIT + 1)
-            result.close()
-
-            truncated = len(fetched) > ROW_LIMIT
-            rows = [tuple(row) for row in fetched[:ROW_LIMIT]]
-            return QueryResult(columns=columns, rows=rows, truncated=truncated)
-        finally:
-            tx.rollback()
+if __name__ == "__main__":
+    with readonly_engine.connect() as conn:
+        assert conn.execute(text("SELECT 1")).scalar() == 1
+        assert conn.execute(text("SHOW transaction_read_only")).scalar() == "on"
+        print("connection ok")
