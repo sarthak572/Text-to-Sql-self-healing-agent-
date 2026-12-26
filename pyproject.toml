@@ -1,0 +1,19 @@
+[project]
+name = "text2sql-agent"
+version = "0.0.0"
+description = "Self-healing text-to-SQL agent, rebuilt from scratch to learn how agents work."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "sqlalchemy>=2.0",
+    "psycopg2-binary>=2.9",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

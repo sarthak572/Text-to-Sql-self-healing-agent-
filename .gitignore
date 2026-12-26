@@ -1,0 +1,38 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node (frontend, Phase 9)
+node_modules/
+.next/
+
+# Data and database files
+data/
+*.sqlite
+*.db
+*.dump
+
+# Model files (Phase 11)
+*.safetensors
+*.bin
+*.gguf
+*.pt
+checkpoints/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
