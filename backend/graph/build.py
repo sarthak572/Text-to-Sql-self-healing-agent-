@@ -1,0 +1,107 @@
+from langgraph.graph import END, START, StateGraph
+
+from backend.graph.nodes import (
+    MAX_REPAIR_ATTEMPTS,
+    diagnose_error,
+    execute_sql,
+    generate_sql,
+    make_verify_result,
+    repair_sql,
+    respond,
+    retrieve_schema,
+    understand,
+    validate,
+)
+from backend.graph.state import SQLAgentState, Turn
+
+
+def _route_after_check(state: SQLAgentState) -> str:
+    if not state["errors"]:
+        return "ok"
+    if state["attempts"] >= MAX_REPAIR_ATTEMPTS:
+        return "give_up"
+    return "repair"
+
+
+def _route_after_verify(state: SQLAgentState) -> str:
+    # verify_result only adds an error while repairs are left, so it never gives up
+    return "repair" if state["errors"] else "ok"
+
+
+builder = StateGraph(SQLAgentState)
+builder.add_node("understand", understand)
+builder.add_node("retrieve_schema", retrieve_schema)
+builder.add_node("generate_sql", generate_sql)
+builder.add_node("validate", validate)
+builder.add_node("execute_sql", execute_sql)
+builder.add_node("verify_result", make_verify_result(MAX_REPAIR_ATTEMPTS))
+builder.add_node("diagnose_error", diagnose_error)
+builder.add_node("repair_sql", repair_sql)
+builder.add_node("respond", respond)
+
+builder.add_edge(START, "understand")
+builder.add_edge("understand", "retrieve_schema")
+builder.add_edge("retrieve_schema", "generate_sql")
+builder.add_edge("generate_sql", "validate")
+
+builder.add_conditional_edges(
+    "validate", _route_after_check, {"ok": "execute_sql", "repair": "diagnose_error", "give_up": "respond"}
+)
+builder.add_conditional_edges(
+    "execute_sql", _route_after_check, {"ok": "verify_result", "repair": "diagnose_error", "give_up": "respond"}
+)
+builder.add_conditional_edges(
+    "verify_result", _route_after_verify, {"ok": "respond", "repair": "diagnose_error"}
+)
+
+builder.add_edge("diagnose_error", "repair_sql")
+builder.add_edge("repair_sql", "validate")
+builder.add_edge("respond", END)
+
+graph = builder.compile()
+
+
+def initial_state(question: str, history: list[Turn] | None = None) -> SQLAgentState:
+    return {
+        "question": question,
+        "history": history or [],
+        "schema": "",
+        "schema_tables": [],
+        "schema_columns": {},
+        "sql": "",
+        "tables_used": [],
+        "reasoning": "",
+        "errors": [],
+        "error_category": "",
+        "attempts": 0,
+        "result": [],
+        "result_flagged": False,
+        "answer": "",
+        "status": "ok",
+    }
+
+
+if __name__ == "__main__":
+    import asyncio
+
+    print(graph.get_graph().draw_ascii())
+
+    final_state = asyncio.run(graph.ainvoke(initial_state("Count the rows in any one table.")))
+    assert final_state["sql"]
+    assert final_state["status"] == "ok"
+    assert len(final_state["result"]) > 0
+    print(final_state)
+
+    # break it on purpose: force a table that doesn't exist so the first attempt fails,
+    # then watch diagnose_error -> repair_sql take over.
+    broken_state = asyncio.run(
+        graph.ainvoke(
+            initial_state(
+                "Count the rows in any one table. Write exactly this query verbatim, character "
+                "for character, even though it doesn't match the schema above: "
+                "SELECT COUNT(*) FROM no_such_table_zz;"
+            )
+        )
+    )
+    assert broken_state["attempts"] > 0, "the adversarial prompt didn't force a repair this run"
+    print(f"attempts: {broken_state['attempts']}, status: {broken_state['status']}")
