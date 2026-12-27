@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "difficulty": "easy",
+    "question": "How many tracks are in the database?",
+    "gold_sql": "SELECT COUNT(*) FROM track",
+    "ordered": false
+  },
+  {
+    "id": 2,
+    "difficulty": "easy",
+    "question": "How many customers live in Brazil?",
+    "gold_sql": "SELECT COUNT(*) FROM customer WHERE country = 'Brazil'",
+    "ordered": false
+  },
+  {
+    "id": 3,
+    "difficulty": "easy",
+    "question": "List the names of all genres.",
+    "gold_sql": "SELECT name FROM genre",
+    "ordered": false
+  },
+  {
+    "id": 4,
+    "difficulty": "easy",
+    "question": "What is the name of the longest track?",
+    "gold_sql": "SELECT name FROM track ORDER BY milliseconds DESC LIMIT 1",
+    "ordered": false
+  },
+  {
+    "id": 5,
+    "difficulty": "easy",
+    "question": "How many employees are there?",
+    "gold_sql": "SELECT COUNT(*) FROM employee",
+    "ordered": false
+  },
+  {
+    "id": 6,
+    "difficulty": "easy",
+    "question": "What is the average track length in seconds?",
+    "gold_sql": "SELECT AVG(milliseconds) / 1000.0 FROM track",
+    "ordered": false
+  },
+  {
+    "id": 7,
+    "difficulty": "medium",
+    "question": "How many tracks does each genre have? Show the genre name and the number of tracks.",
+    "gold_sql": "SELECT g.name, COUNT(*) FROM genre g JOIN track t ON t.genre_id = g.genre_id GROUP BY g.genre_id, g.name",
+    "ordered": false
+  },
+  {
+    "id": 8,
+    "difficulty": "medium",
+    "question": "How many albums does the artist AC/DC have?",
+    "gold_sql": "SELECT COUNT(*) FROM album al JOIN artist ar ON ar.artist_id = al.artist_id WHERE ar.name = 'AC/DC'",
+    "ordered": false
+  },
+  {
+    "id": 9,
+    "difficulty": "medium",
+    "question": "What is the total invoice amount for each billing country? Show the country and the total.",
+    "gold_sql": "SELECT billing_country, SUM(total) FROM invoice GROUP BY billing_country",
+    "ordered": false
+  },
+  {
+    "id": 10,
+    "difficulty": "medium",
+    "question": "Show the first and last names of all customers who live in Canada.",
+    "gold_sql": "SELECT first_name, last_name FROM customer WHERE country = 'Canada'",
+    "ordered": false
+  },
+  {
+    "id": 11,
+    "difficulty": "medium",
+    "question": "How many invoices were issued in 2023?",
+    "gold_sql": "SELECT COUNT(*) FROM invoice WHERE invoice_date >= '2023-01-01' AND invoice_date < '2024-01-01'",
+    "ordered": false
+  },
+  {
+    "id": 12,
+    "difficulty": "medium",
+    "question": "For every employee who reports to someone, show the employee's first and last name and their manager's first and last name.",
+    "gold_sql": "SELECT e.first_name, e.last_name, m.first_name, m.last_name FROM employee e JOIN employee m ON e.reports_to = m.employee_id",
+    "ordered": false
+  },
+  {
+    "id": 13,
+    "difficulty": "medium",
+    "question": "What is the average track unit price for each media type? Show the media type name and the average price.",
+    "gold_sql": "SELECT mt.name, AVG(t.unit_price) FROM media_type mt JOIN track t ON t.media_type_id = mt.media_type_id GROUP BY mt.media_type_id, mt.name",
+    "ordered": false
+  },
+  {
+    "id": 14,
+    "difficulty": "medium",
+    "question": "How many Rock tracks are longer than 5 minutes?",
+    "gold_sql": "SELECT COUNT(*) FROM track t JOIN genre g ON g.genre_id = t.genre_id WHERE g.name = 'Rock' AND t.milliseconds > 300000",
+    "ordered": false
+  },
+  {
+    "id": 15,
+    "difficulty": "hard",
+    "question": "Which artist has the most tracks? Return only the artist's name.",
+    "gold_sql": "SELECT ar.name FROM artist ar JOIN album al ON al.artist_id = ar.artist_id JOIN track t ON t.album_id = al.album_id GROUP BY ar.artist_id, ar.name ORDER BY COUNT(*) DESC LIMIT 1",
+    "ordered": false
+  },
+  {
+    "id": 16,
+    "difficulty": "hard",
+    "question": "What is the total sales revenue for each genre? Show the genre name and the revenue.",
+    "gold_sql": "SELECT g.name, SUM(il.unit_price * il.quantity) FROM genre g JOIN track t ON t.genre_id = g.genre_id JOIN invoice_line il ON il.track_id = t.track_id GROUP BY g.genre_id, g.name",
+    "ordered": false
+  },
+  {
+    "id": 17,
+    "difficulty": "hard",
+    "question": "Which sales support agent's customers spent the most money in total? Return only the agent's first and last name.",
+    "gold_sql": "SELECT e.first_name, e.last_name FROM employee e JOIN customer c ON c.support_rep_id = e.employee_id JOIN invoice i ON i.customer_id = c.customer_id GROUP BY e.employee_id, e.first_name, e.last_name ORDER BY SUM(i.total) DESC LIMIT 1",
+    "ordered": false
+  },
+  {
+    "id": 18,
+    "difficulty": "hard",
+    "question": "List the first name, last name and total amount spent of every customer who spent more than 45 in total.",
+    "gold_sql": "SELECT c.first_name, c.last_name, SUM(i.total) FROM customer c JOIN invoice i ON i.customer_id = c.customer_id GROUP BY c.customer_id, c.first_name, c.last_name HAVING SUM(i.total) > 45",
+    "ordered": false
+  },
+  {
+    "id": 19,
+    "difficulty": "hard",
+    "question": "How many tracks are not in any playlist?",
+    "gold_sql": "SELECT COUNT(*) FROM track t WHERE NOT EXISTS (SELECT 1 FROM playlist_track pt WHERE pt.track_id = t.track_id)",
+    "ordered": false
+  },
+  {
+    "id": 20,
+    "difficulty": "hard",
+    "question": "What was the total invoice revenue in each year? Show the year and the revenue, sorted by year.",
+    "gold_sql": "SELECT EXTRACT(YEAR FROM invoice_date) AS year, SUM(total) FROM invoice GROUP BY EXTRACT(YEAR FROM invoice_date) ORDER BY year",
+    "ordered": true
+  }
+]

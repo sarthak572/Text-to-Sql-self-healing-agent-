@@ -1,0 +1,29 @@
+# Chinook: the sample database the agent asks questions about.
+# Run from the project root:
+#   docker compose -f eval/chinook/docker-compose.yml --env-file .env up -d
+name: text2sql-chinook
+
+services:
+  chinook:
+    image: postgres:16
+    environment:
+      # POSTGRES_DB is left at its default on purpose: the Chinook script drops and
+      # creates the "chinook" database itself, which fails if we are connected to it.
+      POSTGRES_PASSWORD: ${CHINOOK_ADMIN_PASSWORD:?set CHINOOK_ADMIN_PASSWORD in .env}
+      READONLY_PASSWORD: ${READONLY_PASSWORD:?set READONLY_PASSWORD in .env}
+    ports:
+      - "${CHINOOK_PORT:-5432}:5432"
+    volumes:
+      - chinook_data:/var/lib/postgresql/data
+      # scripts here run once, in name order, only when the data volume is empty
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h 127.0.0.1: during first-time setup Postgres only listens on a local socket,
+      # so a TCP check stays "unhealthy" until loading and the role script are done
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d chinook"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  chinook_data:
