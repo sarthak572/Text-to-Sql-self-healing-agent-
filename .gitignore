@@ -20,6 +20,7 @@ node_modules/
 
 # Data and database files
 data/
+eval/chinook/initdb/01-chinook.sql
 *.sqlite
 *.db
 *.dump

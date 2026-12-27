@@ -13,7 +13,7 @@ Ask a question in plain English and get the SQL and the rows it returns. If the 
 1. Understand every part of a real AI agent by building it from scratch.
 2. Finish with a portfolio project that has measured results and my own improvements.
 
-This is a learning rebuild inspired by https://github.com/mehul79/Self-healing-Text2SQL-Agent (MIT licence). Do not open or copy that repo while building a phase. We compare with it only after the phase works. The README must credit it.
+This is a learning rebuild of https://github.com/mehul79/Self-healing-Text2SQL-Agent (MIT licence). Use that repo as the reference design while building, but explain each piece rather than copying blindly, and point out where this project differs and why. The README must credit it, and keep its MIT copyright notice if code is copied substantially.
 
 ## How to work with me
 
@@ -176,7 +176,7 @@ text2sql-agent/
 2. `docker-compose.yml` with Postgres and a named volume.
 3. Load Chinook. Read the SQL script first, because some versions create their own database.
 4. A `readonly_user` role that can only `SELECT`.
-5. `connection.py`: a read-only engine and `run_query(sql)` with a 5 second statement timeout and a 1,000 row limit. Use a server-side cursor so a huge result is not loaded into memory first.
+5. `connection.py`: a read-only engine (`postgresql_readonly` execution option, URL from `TARGET_DB_URL`) and `run_query(sql)` with a 5 second statement timeout and a 1,000 row limit, returning `list[dict]`. Follows the original repo's version.
 
 **Done when:** tests show that `SELECT` works, `INSERT` and `DELETE` are refused, a slow query times out, and a huge result stops at 1,000 rows.
 
