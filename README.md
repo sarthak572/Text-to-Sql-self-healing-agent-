@@ -8,6 +8,3 @@ I'm building this from scratch, one phase at a time, to understand every part of
 
 Phase 0 (Database) is in progress. Nothing runs yet.
 
-## Credit
-
-This is a learning rebuild inspired by [mehul79/Self-healing-Text2SQL-Agent](https://github.com/mehul79/Self-healing-Text2SQL-Agent) (MIT licence). The code here is written independently.
